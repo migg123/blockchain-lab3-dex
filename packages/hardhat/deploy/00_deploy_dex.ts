@@ -1,4 +1,4 @@
-import { parseEther } from "viem";
+import { getAddress, parseEther } from "viem";
 import { artifacts, deployScript } from "../rocketh/deploy.js";
 
 /**
@@ -10,7 +10,7 @@ import { artifacts, deployScript } from "../rocketh/deploy.js";
  * with `yarn generate`, fund it, and check its balance with `yarn account`.
  */
 export default deployScript(
-  async ({ deploy, execute, namedAccounts }) => {
+  async ({ deploy, execute, namedAccounts, network }) => {
     const { deployer } = namedAccounts;
 
     const balloons = await deploy("Balloons", {
@@ -25,18 +25,21 @@ export default deployScript(
       args: [balloons.address],
     });
 
-    // // CHECKPOINT 2: Replace with your front-end address to get 10 balloons on deploy.
-    // // Default is the Hardhat test account #1 — works out-of-the-box on local.
-    // const frontendAddress = "YOUR_FRONTEND_ADDRESS";
-    // await execute(balloons, { functionName: "transfer", args: [frontendAddress, parseEther("10")], account: deployer });
+    const local = Number(network.chain.id) === 31337;
+    const amount = parseEther(local ? "5" : "0.005");
+    if (dex.newlyDeployed) {
+      await execute(balloons, { functionName: "approve", args: [dex.address, amount], account: deployer });
+      await execute(dex, { functionName: "init", args: [amount], value: amount, account: deployer });
+    }
 
-    // // CHECKPOINT 3: Uncomment to init DEX on deploy:
-    // console.log("Approving DEX (" + dex.address + ") to take Balloons from main account...");
-    // await execute(balloons, { functionName: "approve", args: [dex.address, parseEther("100")], account: deployer });
-    // console.log("INIT exchange...");
-    // await execute(dex, { functionName: "init", args: [parseEther("5")], value: parseEther("5"), account: deployer });
+    const recipient = process.env.DEX_WALLET || (local ? "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" : "");
+    if (balloons.newlyDeployed && recipient) {
+      await execute(balloons, {
+        functionName: "transfer",
+        args: [getAddress(recipient), parseEther("10")],
+        account: deployer,
+      });
+    }
   },
-  // Tags are useful if you have multiple deploy files and only want to run one of them.
-  // e.g. yarn deploy --tags DEX
   { tags: ["Balloons", "DEX"] },
 );

@@ -216,4 +216,15 @@ describe("🚩 Challenge: ⚖️ 🪙 DEX", function () {
       expect(totalLpAfter).to.equal(totalLpBefore - ethers.parseEther("1.5"));
     });
   });
+  it("preserves the reserve product after a swap and returns all reserves to the last LP", async () => {
+    const { deployer, user2, balloons, dex, dexAddress } = await deployInitializedFixture();
+    const product = async () => (await ethers.provider.getBalance(dexAddress)) * (await balloons.balanceOf(dexAddress));
+    const before = await product();
+    await dex.connect(user2).ethToToken({ value: ethers.parseEther("0.1") });
+    expect(await product()).to.be.greaterThan(before);
+    await dex.withdraw(await dex.getLiquidity(deployer.address));
+    expect(await ethers.provider.getBalance(dexAddress)).to.equal(0n);
+    expect(await balloons.balanceOf(dexAddress)).to.equal(0n);
+    expect(await dex.totalLiquidity()).to.equal(0n);
+  });
 });
